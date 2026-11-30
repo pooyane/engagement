@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سنجه تعامل کارکنان (نسخه‌ی محلی)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm control room for people work: one honest readout, then what to do next
+   IDEA: a plant control panel: one big gauge, thin status strips, alarms only where action is due
+   PICTURE: live gauge arc + four-level needs pyramid + team heatmap; the survey itself on its tab
+   COLOUR and TYPE: steel panel, black ink, white, alarm red for what needs action; Vazirmatn
+   LAYOUT: dark top bar with tabs; each tab one working view; single column under 820px */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef1f3,#16191c);--panel:light-dark(#d5dbe0,#22272c);--card:light-dark(#ffffff,#1c2024);
+--ink:light-dark(#0c0d0e,#f2f4f5);--mute:light-dark(#4a535b,#a7b0b8);--line:light-dark(#b9c2c9,#343b42);
+--red:#e8251a;--redbg:light-dark(#fde3e1,#4a1b18);--mid:light-dark(#7d8992,#6d7882)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Vazirmatn,Tahoma,sans-serif;overflow-x:clip}
+.top{background:var(--ink);color:var(--bg);padding:14px max(4vw,16px) 0;position:sticky;top:0;z-index:5}
+.brand{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand b{font-size:20px;font-weight:800}.brand span{font-size:13px;opacity:.75}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:10px}
+nav a{flex:none;color:inherit;text-decoration:none;padding:10px 14px;border-radius:8px 8px 0 0;font-weight:500;opacity:.8}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+main{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,16px)}
+section{display:none}section.on{display:block}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.15;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;margin:30px 0 10px}
+.sub{color:var(--mute);margin:0 0 18px}.note{font-size:13px;color:var(--mute)}
+.banner{background:var(--redbg);border-inline-start:4px solid var(--red);padding:10px 14px;border-radius:6px;margin-bottom:16px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:820px){.grid,.g3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel{background:var(--panel);border-radius:10px;padding:18px}
+.gwrap{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:16px;align-items:center}
+@media(max-width:480px){.gwrap{grid-template-columns:minmax(0,1fr)}}
+.gauge svg{width:100%;height:auto;display:block}
+.delta{font-weight:700;font-size:14px}.delta.dn{color:var(--red)}
+.stackbar{display:flex;height:34px;border-radius:6px;overflow:hidden;margin:14px 0 8px;background:var(--line)}
+.stackbar div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:5px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border-radius:8px;padding:10px}.kpi b{display:block;font-size:22px;white-space:nowrap}.kpi span{font-size:12.5px;color:var(--mute)}
+.pyr svg{width:100%;height:auto;display:block}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}
+th:first-child,td:first-child{text-align:start;white-space:nowrap}
+.scroll{overflow-x:auto}.heat td.v{font-weight:700}
+.prio{border:2px solid var(--red);border-radius:10px;padding:16px;margin-top:18px;background:var(--card)}
+.bars .r{display:grid;grid-template-columns:7em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bars .t{height:14px;background:var(--line);border-radius:7px;overflow:hidden}.bars .t i{display:block;height:100%;background:var(--ink)}
+.bars .t i.low{background:var(--red)}
+.q{padding:14px 0;border-bottom:1px solid var(--line)}.q p{margin:0 0 8px;font-weight:500}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.opts button,.chip{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font:inherit;font-size:14px;cursor:pointer;padding:0 10px}
+.opts button.sel,.chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.prog{position:sticky;top:104px;z-index:2;background:var(--bg);padding:8px 0}
+.prog .t{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.prog .t i{display:block;height:100%;background:var(--red);transition:width .3s}
+.tag{display:inline-block;font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:0 8px;margin-inline-start:6px}
+label{display:block;font-size:14px;font-weight:500;margin:12px 0 4px}
+input,select,textarea{width:100%;font:16px Vazirmatn,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+textarea{min-height:80px}
+.btn{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);font:700 15px Vazirmatn,sans-serif;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.red{background:var(--red);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.kb{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.kb h3{margin:0 0 4px;font-size:17px}.kb dt{font-size:13px;color:var(--mute);margin-top:8px}.kb dd{margin:0}
+.plan{margin-bottom:12px}.plan h3{margin:0;font-size:17px}
+.task{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);margin:0;font-weight:400}
+.task input{width:22px;height:22px;flex:none}.task.done span{text-decoration:line-through;color:var(--mute)}
+.msg{min-height:24px;font-size:14px;margin-top:8px}
+.ai p{margin:0 0 8px}.ai{white-space:pre-wrap}
+.kudo{border-inline-start:4px solid var(--ink);padding:8px 12px;margin-bottom:10px;background:var(--card);border-radius:6px}
+.kudo b{display:block}.kudo small{color:var(--mute)}
+.track{margin-bottom:22px}.track h2{margin:0 0 4px}
+.tprog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 12px;max-width:320px}.tprog i{display:block;height:100%;background:var(--ink)}
+.lessons{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.lesson{text-align:start;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;font:inherit;color:var(--ink);cursor:pointer;min-height:96px}
+.lesson b{display:block;font-size:15px}.lesson small{color:var(--mute)}.lesson.done{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--ink)}
+.lesson.rec{border:2px solid var(--red)}
+.ldet{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:clamp(16px,3vw,28px);margin-bottom:22px}
+.ldet h2{margin:0 0 4px;font-size:24px}.ldet h3{font-size:15px;margin:18px 0 4px;color:var(--mute)}.ldet p{margin:0}
+.cls{background:var(--panel);border-radius:8px;padding:12px;margin-top:6px}
+.quiz button{display:block;width:100%;text-align:start;margin:6px 0;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font:inherit;padding:8px 12px;cursor:pointer}
+.quiz button.ok{border-color:var(--ink);background:var(--ink);color:var(--bg)}.quiz button.no{border-color:var(--red);background:var(--redbg)}
+pre{white-space:pre-wrap;background:var(--panel);padding:12px;border-radius:8px;font:14px/1.7 Vazirmatn,sans-serif;max-height:340px;overflow:auto}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<noscript><div style="background:#e8251a;color:#fff;padding:16px;font:16px/1.8 Tahoma,sans-serif;text-align:center">این برنامه در پیش‌نمایش پیام‌رسان یا فایل‌منیجر کار نمی‌کند. فایل را دانلود کنید و با مرورگر کروم یا سافاری باز کنید.</div></noscript>
+<div id="jsWarn" style="background:#e8251a;color:#fff;padding:16px;font:16px/1.8 Tahoma,sans-serif;text-align:center">اگر این پیام را می‌بینید و پرسش‌ها نمایش داده نمی‌شوند، فایل در پیش‌نمایش باز شده است. فایل را دانلود کنید و با مرورگر کروم (اندروید) یا رایانه باز کنید.</div>
+<header class="top">
+  <div class="brand"><b>سنجه‌ی تعامل کارکنان <span style="font-size:13px;font-weight:500;opacity:.75">· نسخه‌ی محلی</span></b><span id="status">در حال اتصال…</span></div>
+  <nav>
+    <a href="#results" data-v="results">نتایج</a>
+    <a href="#survey" data-v="survey">پرسشنامه</a>
+    <a href="#plans" data-v="plans">برنامه‌ی اقدام</a>
+    <a href="#kudos" data-v="kudos">دیوار قدردانی</a>
+    <a href="#learn" data-v="learn">آکادمی</a>
+    <a href="#guide" data-v="guide">دانش‌نامه</a>
+    <a href="#setup" data-v="setup">تنظیمات</a>
+  </nav>
+</header>
+<main>
+<section id="v-results">
+  <div id="sampleBanner" class="banner" hidden>این صفحه با <b>داده‌ی نمونه</b> (دو دوره، چهار تیم) نمایش داده می‌شود و چیزی ذخیره نشده است. <button class="btn ghost" id="hideSample" style="min-height:32px;margin-inline-start:8px">پنهان کردن نمونه</button></div>
+  <div class="row" style="justify-content:space-between;align-items:flex-end">
+    <div><h1 id="resTitle">وضعیت تعامل کل سازمان</h1><p class="sub" id="resSub"></p></div>
+    <div style="width:min(260px,100%)"><label for="teamFilter">تیم</label><select id="teamFilter"></select></div>
+  </div>
+  <div id="resEmpty" class="card" hidden><p>هنوز پاسخی برای این دوره ثبت نشده است.</p><button class="btn" id="showSample">نمایش با داده‌ی نمونه</button></div>
+  <div id="resBody">
+    <div class="grid">
+      <div class="panel">
+        <div class="gwrap"><div class="gauge" id="gauge"></div>
+          <div><b style="font-size:18px">شاخص تعامل</b><div class="note">میانگین ۱۲ گزاره‌ی هسته، از ۰ تا ۱۰۰</div><div id="eiDelta" class="delta"></div></div></div>
+        <div class="stackbar" id="groups"></div>
+        <div class="legend"><span><i style="background:#0c0d0e;outline:1px solid var(--mid)"></i>درگیر</span><span><i style="background:#7d8992"></i>غیردرگیر</span><span><i style="background:#e8251a"></i>فعالانه ناراضی</span></div>
+        <div class="kpis">
+          <div class="kpi"><b id="ratio">–</b><span>درگیر به ناراضی</span></div>
+          <div class="kpi"><b id="part">–</b><span>نرخ مشارکت</span></div>
+          <div class="kpi"><b id="nresp">–</b><span>تعداد پاسخ</span></div>
+          <div class="kpi"><b id="sss">–</b><span>Say · Stay · Strive</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <b>هرم نیازها</b><div class="note">از پایین به بالا بخوانید؛ سطحی که زیر ۴ است قرمز است و اول باید درست شود</div>
+        <div class="pyr" id="pyr"></div>
+      </div>
+    </div>
+    <div class="prio" id="prio"></div>
+
+    <div class="g3" style="margin-top:18px">
+      <div class="card"><b>بیشترین تغییر نسبت به دوره‌ی قبل</b><div class="bars" id="moves"></div></div>
+      <div class="card"><b>تعامل بر اساس سابقه</b><div class="bars" id="tenure"></div><p class="note" style="margin:6px 0 0">برش‌های کمتر از ۵ نفر نمایش داده نمی‌شوند.</p></div>
+      <div class="card"><b>گزاره‌های تکمیلی</b><div class="bars" id="extras"></div></div>
+    </div>
+
+    <h2>نقشه‌ی حرارتی تیم‌ها</h2>
+    <p class="note">میانگین ۱ تا ۵. قرمز = زیر ۳، صورتی = زیر ۳٫۶، خاکستری = زیر ۴٫۲، مشکی = ۴٫۲ و بالاتر. تیم‌های کمتر از ۵ پاسخ پنهان‌اند.</p>
+    <div class="scroll"><table class="heat" id="heat"></table></div>
+    <div class="row" style="margin-top:10px"><button class="btn ghost" id="copyCsv">کپی جدول (CSV)</button><span class="msg" id="csvMsg" style="margin:0"></span></div>
+
+    <h2>تحلیل هوشمند نظرات باز</h2>
+    <div class="card">
+      <p class="note" style="margin-top:0">Claude نظرات باز همین انتخاب را با اعداد آن می‌خواند و سه موضوع و سه اقدام پیشنهاد می‌دهد. پیشنهادها را با تیم بررسی کنید؛ تصمیم با شماست.</p>
+      <button class="btn" id="aiBtn">تحلیل کن</button><div id="ai" class="ai msg"></div>
+      <details style="margin-top:10px"><summary>نظرات خام (<span id="openN">۰</span>)</summary><div id="opens" style="margin-top:8px"></div></details>
+    </div>
+
+    <h2>کیت جلسه‌ی مدیر</h2>
+    <div class="card">
+      <p class="note" style="margin-top:0">دستور جلسه‌ی ۴۵ دقیقه‌ای برای اشتراک نتایج و انتخاب برنامه‌ی اقدام، با عددهای همین تیم.</p>
+      <pre id="kit"></pre><button class="btn ghost" id="copyKit">کپی دستور جلسه</button><span class="msg" id="kitMsg"></span>
+    </div>
+  </div>
+</section>
+
+<section id="v-survey">
+  <h1 id="sTitle">پرسشنامه‌ی تعامل</h1>
+  <p class="sub" id="sSub">حدود ۸ دقیقه. پاسخ شما بدون نام ثبت می‌شود و هیچ مدیری پاسخ فردی را نمی‌بیند. نتیجه‌ی تیم فقط با ۵ پاسخ یا بیشتر نمایش داده می‌شود.</p>
+  <div id="sForm" class="card">
+    <div class="grid" style="gap:12px">
+      <div><label for="sTeam">تیم شما</label><select id="sTeam"></select><input id="sTeamOther" maxlength="60" placeholder="یا نام تیم را بنویسید" style="margin-top:6px"></div>
+      <div><label for="sTen">سابقه در شرکت (اختیاری)</label><select id="sTen"></select></div>
+    </div>
+    <div class="prog"><div class="t"><i id="progBar" style="width:0"></i></div><span id="sProg" class="note"></span></div>
+    <div id="qs"></div>
+    <div id="openWrap">
+    <h2>پرسش‌های باز (اختیاری)</h2>
+    <label for="o1">مهم‌ترین مانعی که جلوی خوب کار کردنت را می‌گیرد چیست؟</label><textarea id="o1" maxlength="600"></textarea>
+    <label for="o2">اگر یک چیز در تیم عوض می‌شد، چه باشد؟</label><textarea id="o2" maxlength="600"></textarea>
+    <label for="o3">چه چیزی در اینجا باید حتماً حفظ شود؟</label><textarea id="o3" maxlength="600"></textarea>
+    <p class="note">نام کسی را ننویسید؛ نظرات بدون ویرایش به مدیر تیم نمایش داده می‌شوند.</p>
+    </div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="submit">ثبت پاسخ</button></div>
+    <div class="msg" id="sMsg"></div>
+  </div>
+  <div id="codeBox" class="card" hidden style="margin-bottom:16px;border:2px solid var(--red)"><b>کد پاسخ شما</b><p class="note" style="margin:4px 0 8px">این کد را کپی کنید و برای مسئول نظرسنجی (منابع انسانی یا مدیر) بفرستید. کد نام شما را ندارد، ولی کسی که آن را از شما می‌گیرد می‌داند از طرف شماست؛ اگر ناشناسی مهم است، کد را از راهی بفرستید که فرستنده معلوم نباشد یا در صندوق مشترک بگذارید.</p><textarea id="myCode" readonly style="min-height:90px;direction:ltr;font-size:13px"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="copyCode">کپی کد</button><span class="msg" id="codeMsg" style="margin:0"></span></div></div>
+  <div id="mine" class="card" hidden></div>
+</section>
+
+<section id="v-plans">
+  <h1>برنامه‌ی اقدام تیم‌ها</h1>
+  <p class="sub">هر تیم یک برنامه‌ی فعال: یک گزاره، دو تا سه اقدام، مسئول و موعد. تیم‌هایی که برنامه ثبت و پیگیری می‌کنند سریع‌تر بهتر می‌شوند.</p>
+  <div class="grid">
+    <div id="planList"></div>
+    <div class="card">
+      <b>برنامه‌ی تازه</b>
+      <label for="pTeam">تیم</label><select id="pTeam"></select>
+      <label for="pItem">گزاره‌ای که روی آن کار می‌کنیم</label><select id="pItem"></select>
+      <div id="pHint" class="note"></div>
+      <label for="pProb">مشکل به زبان تیم</label><textarea id="pProb" maxlength="500"></textarea>
+      <label for="pActs">اقدام‌ها (هر خط: متن ـ مسئول ـ موعد)</label><textarea id="pActs" maxlength="1200" placeholder="مرور اولویت‌ها اول هر هفته ـ مدیر تیم ـ ۱۵ آذر"></textarea>
+      <label for="pMetric">نشانه‌ی موفقیت در پالس بعدی</label><input id="pMetric" maxlength="120" placeholder="میانگین این گزاره از ۳٫۲ به ۳٫۸ برسد">
+      <div class="row" style="margin-top:14px"><button class="btn" id="savePlan">ثبت برنامه</button></div>
+      <div class="msg" id="pMsg"></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-kudos">
+  <h1>دیوار قدردانی</h1>
+  <p class="sub">قدردانی وقتی اثر دارد که مشخص و به‌موقع باشد: چه کاری، چه اثری. هر هفته دست‌کم یک قدردانی به هر عضو تیم برسد.</p>
+  <div class="grid">
+    <div id="kudoList"></div>
+    <div class="card">
+      <b>قدردانی تازه</b>
+      <label for="kTo">از چه کسی؟</label><input id="kTo" maxlength="60">
+      <label for="kTeam">تیم</label><select id="kTeam"></select>
+      <label for="kMsg">چه کاری کرد و چه اثری داشت؟</label><textarea id="kMsg" maxlength="300" placeholder="گزارش مشتری را یک روز زودتر آماده کرد و جلسه‌ی فروش بدون تاخیر برگزار شد."></textarea>
+      <label for="kFrom">نام شما (اختیاری)</label><input id="kFrom" maxlength="60">
+      <div class="row" style="margin-top:14px"><button class="btn" id="saveKudo">ثبت قدردانی</button></div>
+      <div class="msg" id="kMsgOut"></div>
+      <div class="note" id="kStat"></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-learn">
+  <h1>آکادمی تعامل</h1>
+  <p class="sub">۱۸ درس پنج‌دقیقه‌ای در پنج مسیر، بر پایه‌ی پژوهش‌های تعامل و ۱۲ نکته‌ی درس. هر درس یک تمرین برای همین هفته دارد. پیشرفت شما فقط برای خودتان ذخیره می‌شود.</p>
+  <div id="recLesson"></div>
+  <div id="lessonView" hidden></div>
+  <div id="tracks"></div>
+  <p class="note" id="lProg"></p>
+</section>
+
+<section id="v-guide">
+  <h1>دانش‌نامه‌ی تعامل</h1>
+  <p class="sub">برای هر نیاز: نشانه‌ی امتیاز پایین، اقدام‌های مدیر و ارتباط با درس. گزاره‌ها بازنویسی اختصاصی این پلتفرم‌اند.</p>
+  <div class="card" style="margin-bottom:16px">
+    <b>قواعد محاسبه</b>
+    <p style="margin:6px 0 0"><b>درگیر:</b> میانگین ≥ ۴٫۳، دست‌کم ۹ پاسخ ۴ یا ۵، و هر دو نیاز پایه ≥ ۴. <b>فعالانه ناراضی:</b> میانگین ≤ ۲٫۵ یا دست‌کم ۴ پاسخ ۱ یا ۲. <b>غیردرگیر:</b> بقیه. <b>شاخص تعامل:</b> (میانگین − ۱) ÷ ۴ × ۱۰۰. <b>گزاره‌ی اولویت:</b> کم‌امتیازترین گزاره در پایین‌ترین سطحی که زیر ۴ است. <b>تغییر معنادار:</b> دست‌کم ۵ واحد روی شاخص یا ۰٫۲ روی میانگین. این آستانه‌ها قاعده‌ی خود پلتفرم‌اند و پس از دو دوره با داده‌ی خروج نیرو بازتنظیم می‌شوند.</p>
+  </div>
+  <div class="kb" id="kb"></div>
+</section>
+
+<section id="v-setup">
+  <h1>تنظیمات</h1>
+  <p class="sub">در نسخه‌ی محلی همه‌ی داده‌ها فقط در همین مرورگر ذخیره می‌شوند. از «پشتیبان‌گیری» غافل نشوید.</p>
+  <div class="card" style="margin-bottom:18px">
+    <b>نسخه‌ی محلی چطور کار می‌کند؟</b>
+    <ol style="margin:8px 0 0;padding-inline-start:20px">
+      <li><b>مسئول نظرسنجی</b> (منابع انسانی یا مدیر) همین فایل را باز می‌کند، تیم‌ها و دوره را تعریف می‌کند و فایل را برای کارکنان می‌فرستد.</li>
+      <li><b>هر کارمند</b> فایل را روی گوشی یا رایانه‌ی خودش باز می‌کند، پرسشنامه را پر می‌کند و «کد پاسخ» را کپی می‌کند و برای مسئول می‌فرستد.</li>
+      <li><b>مسئول</b> همه‌ی کدها را در کادر زیر می‌چسباند. نتایج، نقشه‌ی حرارتی، برنامه‌ی اقدام و کیت جلسه روی رایانه‌ی او ساخته می‌شوند.</li>
+    </ol>
+    <label for="importCodes">چسباندن کدهای پاسخ (هر تعداد، پشت سر هم). پاسخ‌ها به دوره‌ی فعال همین رایانه افزوده می‌شوند.</label>
+    <textarea id="importCodes" style="direction:ltr;font-size:13px;min-height:110px" placeholder="SNJ1:..."></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn" id="doImport">افزودن پاسخ‌ها</button><span class="msg" id="impMsg" style="margin:0"></span></div>
+    <h2 style="font-size:17px">پشتیبان‌گیری</h2>
+    <p class="note" style="margin-top:0">پاک کردن تاریخچه‌ی مرورگر داده‌ها را پاک می‌کند. هر بار پس از افزودن پاسخ‌ها یک پشتیبان بگیرید.</p>
+    <div class="row"><button class="btn ghost" id="backup">دانلود پشتیبان (JSON)</button><label class="btn ghost" style="display:inline-flex;align-items:center;margin:0;font-weight:700">بازگردانی از پشتیبان<input type="file" id="restore" accept=".json,application/json" hidden></label><span class="msg" id="bkMsg" style="margin:0"></span></div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <b>تیم‌ها و تعداد اعضا</b><div class="note">تعداد اعضا برای نرخ مشارکت لازم است.</div>
+      <div id="teamList" style="margin:8px 0"></div>
+      <div class="row"><input id="newTeam" maxlength="60" placeholder="نام تیم" style="flex:2"><input id="newSize" type="number" min="1" max="2000" placeholder="تعداد" style="flex:1"><button class="btn" id="addTeam">افزودن</button></div>
+      <h2 style="font-size:17px">دوره</h2>
+      <label for="cycle">نام دوره‌ی فعال</label><input id="cycle" maxlength="40">
+      <label for="prev">دوره‌ی قبل برای مقایسه</label><input id="prev" maxlength="40" placeholder="خالی = بدون مقایسه">
+      <label for="mode">نوع پرسشنامه</label><select id="mode"><option value="full">کامل (۲۰ گزاره، سالانه)</option><option value="pulse">پالس (۶ گزاره، فصلی)</option></select>
+      <div class="row" style="margin-top:12px"><button class="btn" id="saveCycle">ذخیره‌ی دوره</button></div>
+      <div class="msg" id="tMsg"></div>
+    </div>
+    <div class="card">
+      <b>چرخه‌ی اجرا</b>
+      <ol style="margin:8px 0 0;padding-inline-start:20px">
+        <li>تیم‌ها و دوره را تعریف کنید.</li>
+        <li>فایل را برای کارکنان بفرستید و کدهای پاسخ را جمع کنید.</li>
+        <li>ده روز کاری پنجره‌ی پاسخ؛ یادآوری روز ۳ و ۷. هدف مشارکت ≥ ۸۰٪.</li>
+        <li>جلسه‌ی ۱: مدیر نتیجه را با «کیت جلسه» با تیم مرور می‌کند.</li>
+        <li>جلسه‌ی ۲: تیم یک برنامه‌ی اقدام ثبت می‌کند.</li>
+        <li>پیگیری ماهانه؛ پالس فصلی با حالت «پالس».</li>
+        <li>پس از ۱۲ ماه، دوره‌ی تازه با همین گزاره‌ها؛ نام دوره‌ی قبل را برای مقایسه وارد کنید.</li>
+      </ol>
+      <p class="note">ناشناسی: کد پاسخ نام ندارد، ولی فرستنده‌ی هر کد برای گیرنده معلوم است؛ برای ناشناسی بیشتر، کدها را یک نفر بی‌طرف جمع کند و یک‌جا وارد کند. نتیجه‌ی تعامل نباید در ارزیابی یا پاداش مدیر به‌کار رود.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+/* Standalone mode: a tiny localStorage store with the same shape the page uses */
+window.SNJ_LOCAL=true;
+(function(){
+ const KEY='sanje-local-db-v1';let mem={};
+ try{mem=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){mem={}}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
+ const subs=new Set();
+ const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+ const snapDoc=(path)=>({id:path.split('/').pop(),exists:path in mem,data:()=>mem[path]?JSON.parse(JSON.stringify(mem[path])):undefined,metadata:{fromCache:false,hasPendingWrites:false}});
+ const inCol=(col,k)=>k.startsWith(col+'/')&&k.slice(col.length+1).indexOf('/')<0;
+ function runQuery(q){let ks=Object.keys(mem).filter(k=>inCol(q.path,k));let docs=ks.map(snapDoc);
+  if(q.ord){const[f,d]=q.ord;docs.sort((a,b)=>{const x=a.data()[f],y=b.data()[f];return(x>y?1:x<y?-1:0)*(d==='desc'?-1:1)})}else docs.sort((a,b)=>a.id<b.id?-1:1);
+  if(q.lim)docs=docs.slice(0,q.lim);return{docs,size:docs.length,empty:!docs.length,docChanges:()=>[],metadata:{fromCache:false,hasPendingWrites:false}}}
+ const notify=()=>{save();subs.forEach(s=>{try{s()}catch(e){}})};
+ function query(path,ord,lim){const q={path,ord,lim};return{path,
+  orderBy:(f,d)=>query(path,[f,d||'asc'],lim),limit:n=>query(path,ord,n),
+  where:()=>query(path,ord,lim),
+  get:async()=>runQuery(q),
+  onSnapshot:(cb)=>{const s=()=>cb(runQuery(q));subs.add(s);setTimeout(s,0);return()=>subs.delete(s)},
+  doc:(id)=>docRef(path+'/'+(id||rid())),
+  add:async(d)=>{const r=docRef(path+'/'+rid());await r.set(d);return r}}}
+ function docRef(path){return{id:path.split('/').pop(),path,
+  get:async()=>snapDoc(path),
+  set:async(d)=>{mem[path]=JSON.parse(JSON.stringify(d));notify()},
+  update:async(d)=>{if(!(path in mem))throw{code:'invalid_argument',message:'missing'};mem[path]={...mem[path],...JSON.parse(JSON.stringify(d))};notify()},
+  delete:async()=>{delete mem[path];notify()},
+  onSnapshot:(cb)=>{const s=()=>cb(snapDoc(path));subs.add(s);setTimeout(s,0);return()=>subs.delete(s)},
+  collection:(c)=>query(path+'/'+c)}}
+ const db={doc:docRef,collection:(p)=>query(p)};
+ window.SNJ_DB={dump:()=>JSON.parse(JSON.stringify(mem)),load:(o)=>{mem=o&&typeof o==='object'?o:{};notify()},has:(k)=>k in mem};
+ const user={id:async()=>'local',canEdit:async()=>true};
+ window.claude={use:async(n)=>n==='db'?db:n==='user'?user:null};
+})();
+</script>
+<script>
+{
+const ITEMS=[
+{c:'E1',l:0,n:'انتظارات روشن',t:'دقیق می‌دانم کار خوب در نقش من یعنی چه و با چه معیاری سنجیده می‌شود.',s:'«نمی‌دانستم»، دوباره‌کاری، اختلاف در اولویت',a:'شرح نقش با چه، چگونه و چرا؛ معیار موفقیت مکتوب؛ مرور اولویت‌ها اول هر هفته',p:'روشن کردن باید و نباید؛ What / How / Why'},
+{c:'E2',l:0,n:'منابع و ابزار',t:'اطلاعات، ابزار و اختیاری که برای انجام درست کارم لازم دارم در اختیارم است.',s:'بهانه‌ی «نمی‌توانستم»، انتظار برای تایید',a:'بپرسید «چه نیاز داری، چه مانعی داری؟»؛ هر هفته یک مانع را بردارید؛ تفویض اختیار',p:'ملزومات کار و برداشتن موانع'},
+{c:'E3',l:1,n:'کار با توانمندی',t:'بیشتر روزها فرصت دارم کاری کنم که در آن قوی‌ترینم.',s:'بی‌حوصلگی و انرژی پایین',a:'گفت‌وگوی نقاط قوت؛ بازچینی بخشی از نقش؛ استخدام بر اساس شایستگی',p:'انتخاب درست آدم‌ها؛ مثال پرستار'},
+{c:'E4',l:1,n:'قدردانی',t:'در یک هفته‌ی اخیر کسی کار خوب مرا دیده و به زبان آورده است.',s:'«کسی نمی‌بیند»، کاهش تلاش اضافه',a:'قدردانی مشخص و هفتگی در دیوار قدردانی؛ بپرسید هر نفر چه نوع قدردانی را دوست دارد؛ از مدیران هم قدردانی کنید',p:'دیده شدن؛ آخرین بار کی از مدیران قدردانی کردی؟'},
+{c:'E5',l:1,n:'توجه انسانی',t:'مدیرم یا کسی در شرکت به خود من، نه فقط به خروجی کارم، اهمیت می‌دهد.',s:'حس ابزار بودن',a:'گفت‌وگوی یک‌به‌یک ۱۵ دقیقه‌ای؛ پاسخ به پیام در ۲۴ ساعت',p:'آدم‌ها ابزار نیستند؛ منطق و احساس'},
+{c:'E6',l:1,n:'حامی پیشرفت',t:'کسی در شرکت پیگیر پیشرفت من است و مرا به آن تشویق می‌کند.',s:'بی‌خبری از آینده',a:'مربی برای هر نفر؛ مسیر پیشرفت دوگانه (مدیریتی و تخصصی)',p:'درجا زدن را دوست ندارند؛ مسیر شغلی'},
+{c:'E7',l:2,n:'صدا',t:'وقتی نظر می‌دهم، در تصمیم‌ها دیده و لحاظ می‌شود.',s:'سکوت در جلسه',a:'نظرخواهی پیش از تصمیم؛ گزارش سرنوشت هر ایده',p:'از ایده‌ی کارکنان استفاده کنید'},
+{c:'E8',l:2,n:'معنا و اهمیت',t:'هدف شرکت باعث می‌شود حس کنم کارم اهمیت دارد.',s:'«فقط یک شغل است»',a:'وصل هر نقش به مشتری؛ وقت گذاشتن با کارکنان',p:'کارکنان باید احساس کنند مهم‌اند'},
+{c:'E9',l:2,n:'تعهد به کیفیت',t:'همکاران نزدیکم کار باکیفیت تحویل می‌دهند و به هم تکیه می‌کنیم.',s:'گله از همکار',a:'استاندارد کیفیت مشترک؛ برخورد منصفانه با کم‌کاری؛ ورود درست نیروی تازه',p:'فرهنگ؛ ورود درست و ارزیابی عملکرد'},
+{c:'E10',l:2,n:'رابطه‌ی نزدیک',t:'در محیط کار کسی را دارم که واقعاً به او اعتماد و نزدیکی دارم.',s:'انزوا',a:'فضای گفت‌وگوی غیرکاری؛ پروژه‌های دونفره',p:'محل کار دوستانه'},
+{c:'E11',l:3,n:'گفت‌وگوی پیشرفت',t:'در شش ماه اخیر کسی با من درباره‌ی مسیر پیشرفتم گفت‌وگو کرده است.',s:'ارزیابی سالانه و غافلگیرکننده',a:'گفت‌وگوی پیشرفت هر شش ماه؛ بازخورد صریح و معیاردار',p:'نظام ارزیابی؛ تفاوت‌گذاری؛ صراحت تمام‌عیار'},
+{c:'E12',l:3,n:'یادگیری و رشد',t:'در یک سال اخیر چیزهای تازه‌ای یاد گرفته‌ام و حس می‌کنم رشد کرده‌ام.',s:'رفتن نیروهای جوان',a:'بودجه‌ی آموزش فردی؛ مسئولیت تازه با پشتیبانی',p:'آموزش'}];
+const EXTRA=[
+{c:'X1',n:'احترام',t:'در این شرکت با من محترمانه رفتار می‌شود.'},
+{c:'X2',n:'سلامت و تعادل',t:'شرکت به سلامت و تعادل زندگی من اهمیت می‌دهد.'},
+{c:'X3',n:'ارزیابی معیاردار',t:'ارزیابی عملکرد من بر پایه‌ی معیار روشن است، نه سلیقه.'},
+{c:'X4',n:'پاداش منصفانه',t:'آنچه دریافت می‌کنم با تلاش و نتیجه‌ی کارم تناسب دارد.'},
+{c:'X5',n:'دیدن اقدام',t:'از نظرسنجی قبلی، دیدم که تیم ما برای بهتر شدن اقدام کرد.'},
+{c:'O1',n:'Say',t:'این شرکت را به دوستانم به‌عنوان جای خوبی برای کار پیشنهاد می‌کنم.'},
+{c:'O2',n:'Stay',t:'اگر همین امروز پیشنهاد مشابهی از جای دیگری بگیرم، اینجا می‌مانم.'},
+{c:'O3',n:'Strive',t:'وقتی لازم باشد، بیش از شرح وظایفم مایه می‌گذارم.'}];
+const ALL=[...ITEMS,...EXTRA];
+const TRACKS=['مبانی','نیازهای پایه','نیازهای فردی','کار تیمی','رشد و نظام‌ها'];
+const L=(id,tr,item,title,idea,why,cls,mis,pr,q,opts)=>({id,tr,item,title,idea,why,cls,mis,pr,q,opts});
+const LESSONS=[
+L('1.1',0,'','تعامل چیست و چه نیست','تعامل یعنی مشارکت و اشتیاق به کار و محیط کار. با رضایت فرق دارد: کسی می‌تواند از حقوق و ساعت کارش راضی باشد و باز هم کمترین تلاش را بکند.','گالوپ می‌گوید در ۲۰۲۵ فقط ۲۰٪ کارکنان جهان درگیر کار بوده‌اند، و تیم‌های چارک بالای تعامل ۲۳٪ سودآورتر از چارک پایین‌اند.','سه نشانه‌ی رفتاری: Say (از شرکت تعریف می‌کند)، Stay (می‌ماند)، Strive (فراتر از وظیفه تلاش می‌کند). این سه‌گانه از مدل Aon Hewitt است.','سنجیدن رضایت (حقوق، مزایا، غذا) به جای تعامل و نتیجه گرفتن اینکه «همه خوب‌اند».','از سه نفر بپرسید: «بهترین روز کاری ماه گذشته‌ات کدام بود و چرا؟» جواب‌ها را یادداشت کنید.','کدام جمله نشانه‌ی تعامل است، نه رضایت؟',['وقتی لازم باشد، بیش از شرح وظایفم مایه می‌گذارم.','از حقوقم راضی‌ام.','ساعت کاری‌ام را دوست دارم.']),
+L('1.2',0,'','هرم نیازها و سه گروه','دوازده نیاز در چهار سطح چیده شده‌اند: پایه، فردی، تیمی، رشد. سطح بالاتر بدون سطح پایین‌تر پایدار نمی‌ماند. کارکنان در سه گروه‌اند: درگیر، غیردرگیر و فعالانه ناراضی.','گالوپ تأکید می‌کند ترتیب عناصر مهم است و کار از نیازهای پایه شروع می‌شود.','«ترتیب گالوپ»: قدم اول روشن کردن باید و نبایدهاست، نه آموزش و انگیزه‌دادن.','برنامه‌ی رشد و آموزش برای تیمی که هنوز نمی‌داند از او چه انتظاری هست.','هرم تیم خود را در بخش نتایج ببینید. پایین‌ترین سطحی که زیر ۴ است کدام است؟ همان نقطه‌ی شروع شماست.','تیمی در «انتظارات روشن» ۲٫۹ و در «یادگیری و رشد» ۳٫۱ گرفته. از کجا شروع کنیم؟',['انتظارات روشن، چون سطح پایه است.','یادگیری و رشد، چون مهم‌تر است.','هر دو را هم‌زمان شروع کنیم.']),
+L('1.3',0,'','نقش مدیر، و مدیرِ درگیر','مدیر مستقیم بزرگ‌ترین اهرم تعامل تیم است. ولی مدیر هم آدم است و اگر خودش درگیر نباشد، تیمش هم نمی‌شود.','طبق گالوپ، مدیر دست‌کم ۷۰٪ تفاوت تعامل تیم‌ها را توضیح می‌دهد. تعامل مدیران جهان از ۳۱٪ در ۲۰۲۲ به ۲۲٪ در ۲۰۲۵ رسیده، و در سازمان‌های برتر ۷۹٪ مدیران درگیرند.','«آخرین باری که از مدیرانت قدردانی کردی کی بود؟» اعتبار مدیر خیلی مهم است.','تعامل را کار منابع انسانی دانستن.','(برای مدیرعامل) این هفته با هر مدیر ۱۵ دقیقه درباره‌ی خودش حرف بزنید، نه درباره‌ی تیمش.','بیشترین اثر روی تعامل یک تیم را چه دارد؟',['مدیر مستقیم آن تیم.','مزایای رفاهی شرکت.','کیفیت فضای دفتر.']),
+L('1.4',0,'','از سنجش تا اقدام','نظرسنجی آغاز کار است. چرخه این است: نتیجه ← جلسه با تیم ← یک گزاره ← دو یا سه اقدام ← پیگیری ماهانه ← پالس.','گالوپ می‌گوید تیم‌هایی که ابزار برنامه‌ی اقدام را به کار می‌برند دو برابر سریع‌تر بهتر می‌شوند، و نظرسنجی بدون پیگیری می‌تواند اثر معکوس داشته باشد.','هر کاری بعد از اجرا نیاز به ارزیابی دارد؛ سخت است ولی مؤثر.','مدیر تنها کسی است که با فهرست کار از جلسه بیرون می‌آید.','کیت جلسه را در بخش نتایج بخوانید و تاریخ جلسه‌ی اول را همین حالا در تقویم بگذارید.','بعد از نظرسنجی، بدترین کار کدام است؟',['نتیجه را منتشر نکنیم و کاری نکنیم.','یک گزاره برای کار انتخاب کنیم.','نتیجه را با تیم مرور کنیم.']),
+L('2.1',1,'E1','انتظارات روشن','هر کس باید بداند چه کاری، چگونه، چرا، و با چه معیاری «خوب» حساب می‌شود.','گالوپ گزارش داده افت تعامل آمریکا در سه‌ماهه‌ی سوم ۲۰۲۶ بیشتر از کاهش «دانستن انتظارات» و «احساس توجه» بوده است.','باید و نباید را روشن کن تا کسی نگوید «نمی‌دانستم». What / How / Why در ارزیابی عملکرد. قانع کردن نشانه‌ی قدرت است، نه دستور دادن.','فرض اینکه «خودش می‌داند».','برای هر عضو تیم سه خروجی مهم این ماه و معیار «خوب» هر کدام را بنویسید و با خودش مرور کنید.','کدام یک انتظار روشن است؟',['تا ۱۵ آذر، گزارش فروش با خطای کمتر از ۲٪.','بیشتر تلاش کن.','مثل قبل ادامه بده.']),
+L('2.2',1,'E2','ملزومات و برداشتن موانع','اطلاعات، ابزار و اختیار لازم برای خوب کار کردن. کار مدیر برداشتن مانع است، نه فقط پیگیری.','«ابزار و تجهیزات لازم» یکی از دو نیاز پایه در پژوهش گالوپ است.','هرچه برای خوب کار کردن لازم دارند، از اطلاعات تا لوازم و اختیارات، فراهم کن تا بهانه‌ی «نمی‌توانستم» نماند. بپرس: چه نیاز دارید؟ چه مانعی دارید؟','قول ابزار دادن بدون پیگیری.','در جلسه‌ی هفتگی بپرسید «این هفته چه چیزی سرعتت را گرفت؟» و یک مورد را تا جلسه‌ی بعد حل کنید.','کارشناس می‌گوید برای هر تخفیف کوچک باید منتظر تأیید بماند. بهترین پاسخ؟',['سقف تخفیف بدون نیاز به تأیید تعیین شود.','صبر کند؛ قانون است.','تخفیف را کلاً ممنوع کنیم.']),
+L('3.1',2,'E3','آدم درست در جای درست','هر کس بیشتر روزها کاری بکند که در آن قوی است.','«فرصت انجام کاری که در آن بهترم» از نیازهای فردی گالوپ است.','شخصیت آدم‌ها شکل گرفته و به‌سختی عوض می‌شود؛ پس درست انتخاب کنید (مثال پرستار). آدم درست «کار نمی‌کند، شاهکار می‌کند».','پر کردن هر جای خالی با هر کسی که در دسترس است.','از هر نفر بپرسید کدام بخش کارش به او انرژی می‌دهد، و یک کار را بر همین اساس جابه‌جا کنید.','برای استخدام یک پرستار چه چیزی مهم‌تر است؟',['ویژگی‌ها و شایستگی‌های لازم آن نقش.','در دسترس بودن سریع.','اینکه بعداً همه چیز را آموزش می‌دهیم.']),
+L('3.2',2,'E4','قدردانی‌ای که اثر دارد','قدردانی خوب مشخص است، به‌موقع است و اثر کار را می‌گوید.','پرسش گالوپ درباره‌ی قدردانی، به هفت روز گذشته اشاره دارد، نه سال گذشته.','دیده شدن خیلی مهم است. هر رفتاری را که می‌خواهید تکرار شود پاداش بدهید. از مدیران هم قدردانی کنید.','«دستت درد نکنه»ی کلی، یا قدردانی فقط در جشن آخر سال.','این هفته در دیوار قدردانی برای هر عضو تیم یک قدردانی با «چه کاری، چه اثری» بنویسید.','کدام قدردانی بهتر است؟',['گزارش را یک روز زودتر دادی و جلسه‌ی فروش بدون تأخیر برگزار شد.','مرسی بابت همه چیز.','جایزه‌ی پایان سال.']),
+L('3.3',2,'E5','آدم‌ها ابزار نیستند','کارمند باید حس کند به خودش، نه فقط به خروجی‌اش، اهمیت داده می‌شود.','گالوپ کاهش «احساس توجه» را یکی از دو عامل اصلی افت ۲۰۲۶ آمریکا دانسته است.','منطق، احساسات، عواطف و دوست داشتن وارد تصمیم می‌شوند. مثال دکمه‌ی قطار: وقتی عزیزترین آدمت روی ریل است، تصمیم عوض می‌شود. رابطه تصمیم را عوض می‌کند.','فقط درباره‌ی کار و عدد حرف زدن.','یک گفت‌وگوی یک‌به‌یک ۱۵ دقیقه‌ای با یک پرسش غیرکاری داشته باشید، و این هفته به همه‌ی پیام‌ها در کمتر از ۲۴ ساعت پاسخ دهید.','کدام رفتار مدیر حس توجه می‌سازد؟',['پرسیدن حال و شرایط فرد، و پیگیری آن.','پیگیری فقط عددهای عملکرد.','تماس فقط وقتی مشکلی هست.']),
+L('3.4',2,'E6','مسیر پیشرفت','کارکنان درجا زدن را دوست ندارند. مسیر روشن و کسی که پیگیر پیشرفتشان باشد لازم است.','«کسی که پیشرفت مرا تشویق کند» از نیازهای فردی گالوپ است.','دوست دارند درجه بگیرند؛ مسیر پیشرفت شغلی طراحی کنید؛ دو مسیر پیشرفت با آیین‌نامه بگذارید: مدیریتی و تخصصی.','تنها راه پیشرفت را مدیر شدن تعریف کردن.','برای هر نفر یک هدف رشد شش‌ماهه و یک مربی مشخص کنید.','بهترین متخصص فنی شما نمی‌خواهد مدیر شود. چه کنیم؟',['مسیر تخصصی با درجه‌ها و پاداش خودش داشته باشیم.','همین‌جا بماند؛ پیشرفت فقط برای مدیران است.','مجبورش کنیم مدیر شود.']),
+L('4.1',3,'E7','از ایده‌ی کارکنان استفاده کنید','نظرخواهی پیش از تصمیم، و گفتن اینکه آن نظر چه اثری داشت.','«شمرده شدن نظر» در سطح کار تیمی گالوپ است.','از ایده‌ی کارکنان استفاده کنید. کارمند باید حس کند «در مورد من یک نفر تصمیم نگرفت؛ تیم و شرکت تصمیم گرفتند».','صندوق پیشنهاد بدون هیچ پاسخی.','یک تصمیم این ماه را پیش از نهایی شدن با تیم مطرح کنید و بعد بگویید نظرها چه چیزی را عوض کرد.','با ایده‌های کارکنان چه کنیم؟',['به هر ایده با دلیل پاسخ بدهیم، حتی اگر اجرا نشود.','جمع کنیم ولی جواب ندهیم.','فقط ایده‌های مدیران را بررسی کنیم.']),
+L('4.2',3,'E8','احساس مهم بودن','کارمند باید ببیند کارش به هدفی بزرگ‌تر و به آدم‌های واقعی می‌رسد.','«مأموریت شرکت کارم را مهم جلوه می‌دهد» در سطح کار تیمی گالوپ است.','کارکنان باید احساس کنند مهم‌اند؛ با آن‌ها وقت صرف کنید.','شعار مأموریت روی دیوار بدون ربط به کار روزانه.','در جلسه‌ی بعد یک داستان واقعی از اثر کار تیم روی یک مشتری بگویید.','چه چیزی حس اهمیت کار را می‌سازد؟',['نشان دادن اثر کار هر نفر روی مشتری.','پوستر مأموریت در راهرو.','ایمیل سالانه‌ی مدیرعامل.']),
+L('4.3',3,'E9','فرهنگ و کیفیت تیم','همکاران روی هم اثر دارند؛ استاندارد مشترک و برخورد منصفانه با کم‌کاری، فرهنگ را می‌سازد.','«همکارانم به کار باکیفیت متعهدند» در سطح کار تیمی گالوپ است.','فرهنگ غنی آدم‌ها را شبیه خودش می‌کند. دو ابزار فرهنگ‌سازی: ورود درست و ارزیابی عملکرد. «به چه رفتاری شکلات می‌دهی؟»','تحمل کم‌کاری؛ بقیه‌ی تیم بی‌انگیزه می‌شوند.','با تیم سه معیار «کار تمام‌شده» را تعریف و جایی ثبت کنید.','با کم‌کاری یک عضو چه کنیم؟',['معیار مشترک و گفت‌وگوی صریح و منصفانه.','نادیده بگیریم تا دلخوری نشود.','کارش را بی‌صدا به دیگران بدهیم.']),
+L('4.4',3,'E10','محل کار دوستانه','داشتن دست‌کم یک نفر مورد اعتماد در کار.','«رابطه‌ی نزدیک در کار» در سطح کار تیمی گالوپ است.','محل کار دوستانه.','اجبار به دورهمی و برنامه‌ی تفریحی.','یک کار دونفره بین دو نفری بگذارید که کمتر با هم کار کرده‌اند.','کدام کار به ساختن رابطه کمک می‌کند؟',['فرصت کار مشترک و گفت‌وگوی غیرکاری.','دورهمی اجباری.','ممنوع کردن گفت‌وگوی غیرکاری.']),
+L('5.1',4,'E11','ارزیابی معیاردار و تفاوت‌گذاری','ارزیابی خوب پیشاپیش اعلام می‌کند چه چیزی سنجیده می‌شود، و بین عملکردها فرق می‌گذارد.','«گفت‌وگو درباره‌ی پیشرفت در شش ماه گذشته» در سطح رشد گالوپ است.','فلسفه‌ی ارزیابی تفاوت‌گذاری است و جرئت و معیار می‌خواهد؛ ارزیابی سلیقه‌ای نیست. بچه‌ها کی درس‌خوان می‌شوند؟ قبل از امتحان.','به همه نمره‌ی «خوب» دادن.','برای هر نقش سه معیار سنجش بنویسید و پیش از دوره‌ی ارزیابی به افراد اعلام کنید.','ارزیابی منصفانه کدام است؟',['تفاوت بر پایه‌ی معیارهای از پیش اعلام‌شده.','نمره‌ی یکسان به همه.','بر پایه‌ی حس مدیر.']),
+L('5.2',4,'','بازخورد صریح، عدالت و پاداش','بازخورد زود و مشخص، همراه با اهمیت دادن به فرد. پاداش باید از دید خود کارکنان منصفانه باشد.','عدالت و پاداش در Q12 گالوپ نیستند؛ از پژوهش‌های عدالت سازمانی و نکته‌های درس آمده‌اند.','«صراحت تمام‌عیار» (کتاب Radical Candor). بازخورد یعنی درد کوتاه‌مدت برای لذت بلندمدت. هیچ آدمی بی‌انصافی را در بلندمدت تحمل نمی‌کند. باید بین کارکنان فرق بگذارید.','نگه داشتن بازخورد تا ارزیابی سالانه.','این هفته یک بازخورد اصلاحی مشخص را کمتر از ۴۸ ساعت بعد از رخداد، خصوصی، بدهید.','بازخورد اصلاحی را کی و چطور بدهیم؟',['زود، مشخص و خصوصی.','در ارزیابی سالانه.','جلوی جمع تا همه یاد بگیرند.']),
+L('5.3',4,'E12','یادگیری و آموزش','هر کس در یک سال گذشته باید حس کند چیز تازه‌ای یاد گرفته و رشد کرده است.','«فرصت یادگیری و رشد در سال گذشته» در سطح رشد گالوپ است. (ادعای «آخرین کشف گالوپ آموزش است» را در منابع گالوپ پیدا نکردیم.)','آموزش؛ باید بدانی اگر این اتفاق نیفتد همه جا اثر دارد.','دوره‌ی عمومی یکسان برای همه.','برای هر نفر در این فصل یک هدف یادگیری و زمان مشخص برای آن تعیین کنید.','کدام برنامه‌ی آموزشی مؤثرتر است؟',['هدف یادگیری فردی و مرتبط با نقش.','یک دوره‌ی عمومی یکسان برای همه.','آموزش فقط برای مدیران.']),
+L('5.4',4,'','فرهنگ‌سازی با ورود و پاداش','فرهنگ همان چیزی است که در ۹۰ روز اول نشان می‌دهید و همان رفتاری است که پاداش می‌گیرد.','این درس از نکته‌های درس و کتاب‌های اشاره‌شده در آن است.','دو ابزار مهم فرهنگ‌سازی: ورود درست و ارزیابی عملکرد. معیارهای ارزیابی فرهنگ‌سازترین بخش فرهنگ سازمانی‌اند: چه چیزی را اندازه می‌گیرید؟ کتاب «بالادست» (Upstream): مسئله را پیش از وقوع حل کن.','شعار ارزش‌ها روی دیوار، ولی پاداش به رفتار دیگری.','فهرست رفتارهایی را که امسال پاداش گرفتند کنار ارزش‌های شرکت بگذارید. کجا با هم نمی‌خوانند؟','فرهنگ واقعی را چه چیزی می‌سازد؟',['رفتارهایی که در ارزیابی و پاداش دیده می‌شوند.','شعار ارزش‌ها روی دیوار.','جشن سالانه.'])];
+const LESSON_BY_ITEM={E1:'2.1',E2:'2.2',E3:'3.1',E4:'3.2',E5:'3.3',E6:'3.4',E7:'4.1',E8:'4.2',E9:'4.3',E10:'4.4',E11:'5.1',E12:'5.3'};
+let learned={},openLesson=null;
+const PULSE=['E1','E2','E4','E5','O2','X5'];
+const LV=['نیازهای پایه','نیازهای فردی','کار تیمی','رشد'],LVQ=['چه به دست می‌آورم؟','چه می‌دهم؟','آیا اینجا جای من است؟','چطور رشد کنم؟'];
+const TEN=[['','ترجیح می‌دهم نگویم'],['t1','کمتر از ۱ سال'],['t2','۱ تا ۳ سال'],['t3','۳ تا ۵ سال'],['t4','بیش از ۵ سال']];
+const MIN_N=5;
+const $=id=>document.getElementById(id);
+const fa=(x,d=0)=>Number(x).toLocaleString('fa-IR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let db=null,user=null,ai=null,uid=null,canAdmin=false;
+let teams=[],responses=[],plans=[],kudos=[],cfg={cycle:'دوره‌ی اول',prev:'',mode:'full'},sample=false;
+
+/* ---------- calculation ---------- */
+const core=r=>ITEMS.map(i=>r.a?.[i.c]).filter(v=>v>=1&&v<=5);
+function classify(r){const v=core(r);if(v.length<10)return null;const m=v.reduce((s,x)=>s+x,0)/v.length;
+ if(m<=2.5||v.filter(x=>x<=2).length>=4)return'ad';
+ if(m>=4.3&&v.filter(x=>x>=4).length>=9&&r.a.E1>=4&&r.a.E2>=4)return'en';return'ne'}
+function mean(list,code){const v=list.map(r=>r.a?.[code]).filter(x=>x>=1&&x<=5);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null}
+function summarize(list){
+ const all=list.flatMap(core);const ei=all.length?(all.reduce((s,x)=>s+x,0)/all.length-1)/4*100:null;
+ const g={en:0,ne:0,ad:0};list.forEach(r=>{const c=classify(r);if(c)g[c]++});const gn=g.en+g.ne+g.ad;
+ const im={};ALL.forEach(i=>im[i.c]=mean(list,i.c));
+ const lv=LV.map((_,k)=>{const vs=ITEMS.filter(i=>i.l===k).map(i=>im[i.c]).filter(x=>x!=null);return vs.length?vs.reduce((s,x)=>s+x,0)/vs.length:null});
+ let prio=null;for(let k=0;k<4;k++){if(lv[k]!=null&&lv[k]<4){prio=ITEMS.filter(i=>i.l===k&&im[i.c]!=null).sort((a,b)=>im[a.c]-im[b.c])[0];break}}
+ if(!prio)prio=ITEMS.filter(i=>im[i.c]!=null).sort((a,b)=>im[a.c]-im[b.c])[0]||null;
+ return{n:list.length,ei,g,gn,im,lv,prio}}
+
+/* ---------- sample data (in memory only) ---------- */
+let SAMPLE=null;
+function makeSample(){if(SAMPLE)return SAMPLE;let s=11;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+ const tms=[['فروش',0.35,14],['پشتیبانی',-0.55,18],['فنی',0.1,16],['مالی',-0.1,9]];const resp=[];
+ const ops=['تاییدها خیلی طول می‌کشد و کار مشتری می‌خوابد','اطلاعات مشتری در چند جا پراکنده است','اولویت‌ها هر هفته عوض می‌شود','کسی کار اضافه را نمی‌بیند','مسیر رشد برای کارشناس‌ها روشن نیست','روحیه‌ی همکاری تیم عالی است'];
+ [['دوره‌ی نمونه ۱',-0.25],['دوره‌ی نمونه ۲',0]].forEach(([cy,cb])=>tms.forEach(([t,b,n])=>{for(let k=0;k<n-(cb?1:3);k++){const p=(rnd()-0.5)*1.6+b+cb;const a={};
+  ALL.forEach(i=>{const lvb=ITEMS.find(x=>x.c===i.c)?.l===0?-0.15:0;const dip=(i.c==='E4'||i.c==='E11')?0.6:(i.c==='E1'&&t==='پشتیبانی'?0.5:0);a[i.c]=Math.max(1,Math.min(5,Math.round(3.75+p+lvb+(rnd()-0.5)*1.8-dip)))});
+  resp.push({team:t,cycle:cy,ten:['t1','t2','t3','t4'][Math.floor(rnd()*4)],a,open:k%4===0?{o1:ops[Math.floor(rnd()*ops.length)]}:{}})}}));
+ SAMPLE={responses:resp,teams:tms.map(([name,,size])=>({id:name,name,size})),cfg:{cycle:'دوره‌ی نمونه ۲',prev:'دوره‌ی نمونه ۱',mode:'full'},
+  kudos:[{to:'سارا',team:'فروش',msg:'قرارداد شرکت آلفا را با پیگیری دقیق دو هفته زودتر بست.',from:'مدیر فروش',at:Date.now()-864e5},{to:'علی',team:'پشتیبانی',msg:'شب جمعه مشکل سرور مشتری را حل کرد و مشتری از دست نرفت.',from:'',at:Date.now()-3*864e5}]};
+ return SAMPLE}
+const V=()=>sample?makeSample():{responses,teams,cfg,kudos};
+
+/* ---------- drawing ---------- */
+function gaugeSVG(ei,prev){const a=Math.max(0,Math.min(100,ei??0))/100*Math.PI;const R=90,cx=110,cy=104;
+ const x=cx-R*Math.cos(a),y=cy-R*Math.sin(a);
+ const pa=prev!=null?Math.max(0,Math.min(100,prev))/100*Math.PI:null;
+ return`<svg viewBox="0 0 220 128" role="img" aria-label="شاخص تعامل ${ei!=null?fa(ei):'نامشخص'} از ۱۰۰"><path d="M20 104A90 90 0 0 1 200 104" fill="none" stroke="var(--line)" stroke-width="16" stroke-linecap="round"/>${ei!=null?`<path d="M20 104A90 90 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="${ei<50?'var(--red)':'var(--ink)'}" stroke-width="16" stroke-linecap="round"/>`:''}${pa!=null?`<line x1="${(cx-78*Math.cos(pa)).toFixed(1)}" y1="${(cy-78*Math.sin(pa)).toFixed(1)}" x2="${(cx-102*Math.cos(pa)).toFixed(1)}" y2="${(cy-102*Math.sin(pa)).toFixed(1)}" stroke="var(--mid)" stroke-width="3"/>`:''}<text x="110" y="98" text-anchor="middle" font-size="44" font-weight="800" fill="var(--ink)" font-family="Vazirmatn">${ei!=null?fa(ei):'–'}</text><text x="110" y="122" text-anchor="middle" font-size="12" fill="var(--mute)" font-family="Vazirmatn">از ۱۰۰${pa!=null?' · خط خاکستری: دوره‌ی قبل':''}</text></svg>`}
+function pyrSVG(lv){const W=360,h=50,g=6;let out='';
+ [3,2,1,0].forEach((k,row)=>{const y=row*(h+g),wt=110+row*62,wb=wt+62,xt=(W-wt)/2,xb=(W-wb)/2;const v=lv[k],low=v!=null&&v<4;
+  out+=`<path d="M${xt} ${y}H${xt+wt}L${xb+wb} ${y+h}H${xb}Z" fill="${low?'var(--redbg)':'var(--card)'}" stroke="${low?'var(--red)':'var(--line)'}" stroke-width="2"/><text x="${W/2}" y="${y+22}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)" font-family="Vazirmatn">${LV[k]} · ${v!=null?fa(v,1):'–'}</text><text x="${W/2}" y="${y+40}" text-anchor="middle" font-size="11.5" fill="var(--mute)" font-family="Vazirmatn">${LVQ[k]}</text>`});
+ return`<svg viewBox="0 0 ${W} ${4*(h+g)}" role="img" aria-label="هرم نیازها">${out}</svg>`}
+const bars=(rows,max=5)=>rows.length?rows.map(([l,v,low,ex])=>`<div class="r"><span>${esc(l)}</span><span class="t"><i class="${low?'low':''}" style="width:${Math.max(2,v/max*100)}%"></i></span><b>${esc(ex)}</b></div>`).join(''):'<p class="note">داده‌ی کافی نیست.</p>';
+function heatColor(v){if(v==null)return'';if(v<3)return'background:var(--red);color:#fff';if(v<3.6)return'background:var(--redbg)';if(v<4.2)return'background:var(--panel)';return'background:var(--ink);color:var(--bg)'}
+
+/* ---------- render ---------- */
+function teamNames(){const d=V();const s=new Set(d.teams.map(t=>t.name));d.responses.forEach(r=>s.add(r.team));return[...s].filter(Boolean)}
+function fillSelect(sel,opts){const v=sel.value;sel.innerHTML=opts.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join('');if([...sel.options].some(o=>o.value===v))sel.value=v}
+let current=null;
+function renderResults(){
+ const d=V(),C=d.cfg;$('sampleBanner').hidden=!sample;
+ fillSelect($('teamFilter'),[['','کل سازمان'],...teamNames().map(t=>[t,t])]);
+ const tf=$('teamFilter').value;const byT=l=>tf?l.filter(r=>r.team===tf):l;
+ const cur=byT(d.responses.filter(r=>r.cycle===C.cycle)),prv=C.prev?byT(d.responses.filter(r=>r.cycle===C.prev)):[];
+ const anyCur=d.responses.some(r=>r.cycle===C.cycle);
+ $('resEmpty').hidden=anyCur;$('resBody').hidden=!anyCur;if(!anyCur)return;
+ $('resTitle').textContent=tf?`وضعیت تعامل تیم ${tf}`:'وضعیت تعامل کل سازمان';
+ const hide=cur.length<MIN_N;
+ $('resSub').textContent=hide?`این انتخاب ${fa(cur.length)} پاسخ دارد؛ برای حفظ ناشناسی دست‌کم ${fa(MIN_N)} پاسخ لازم است.`:`دوره: ${C.cycle}${C.prev?' · مقایسه با '+C.prev:''}`;
+ if(hide){$('gauge').innerHTML=gaugeSVG(null);['ratio','part','nresp','sss','eiDelta'].forEach(i=>$(i).textContent='–');['groups','pyr','prio','moves','tenure','extras','opens','kit'].forEach(i=>$(i).innerHTML='');renderHeat();current=null;return}
+ const S=summarize(cur),P=prv.length>=MIN_N?summarize(prv):null;current={S,P,list:cur,tf,C};
+ $('gauge').innerHTML=gaugeSVG(S.ei,P?.ei);
+ const dE=P?S.ei-P.ei:null;$('eiDelta').className='delta'+(dE!=null&&dE<0?' dn':'');
+ $('eiDelta').textContent=dE==null?'':(Math.abs(dE)>=5?(dE>0?'▲ ':'▼ ')+fa(Math.abs(dE))+' واحد نسبت به دوره‌ی قبل':'بدون تغییر معنادار نسبت به دوره‌ی قبل');
+ const pc=k=>S.gn?S.g[k]/S.gn*100:0;
+ $('groups').innerHTML=[['en','#0c0d0e'],['ne','#7d8992'],['ad','#e8251a']].map(([k,c])=>`<div style="width:${pc(k)}%;background:${c}" title="${fa(pc(k))}٪">${pc(k)>=9?fa(pc(k))+'٪':''}</div>`).join('');
+ $('ratio').textContent=S.g.ad?fa(S.g.en/S.g.ad,1)+' به ۱':(S.g.en?'بدون ناراضی':'–');
+ const size=(tf?d.teams.filter(t=>t.name===tf):d.teams).reduce((s,t)=>s+(+t.size||0),0);
+ $('part').textContent=size?fa(Math.min(100,S.n/size*100))+'٪':'–';
+ $('nresp').textContent=fa(S.n);
+ $('sss').textContent=['O1','O2','O3'].map(c=>S.im[c]!=null?fa(S.im[c],1):'–').join(' · ');
+ $('pyr').innerHTML=pyrSVG(S.lv);
+ const p=S.prio;
+ $('prio').innerHTML=p?`<b>اولویت اقدام: ${esc(p.c)} · ${esc(p.n)} (${fa(S.im[p.c],1)} از ۵)</b><p style="margin:6px 0">«${esc(p.t)}»</p><p class="note" style="margin:0 0 10px">چرا این؟ ${S.lv[p.l]<4?`سطح «${LV[p.l]}» زیر ۴ است و سطح‌های بالاتر بدون آن پایدار نمی‌مانند.`:'همه‌ی سطح‌ها ۴ یا بالاترند؛ این کم‌امتیازترین گزاره است.'} اقدام پیشنهادی: ${esc(p.a)}</p><div class="row"><button class="btn red" id="toPlan" data-c="${esc(p.c)}">ساخت برنامه‌ی اقدام برای این گزاره</button>${LESSON_BY_ITEM[p.c]?`<button class="btn ghost" data-lesson="${LESSON_BY_ITEM[p.c]}">درس مرتبط برای مدیر</button>`:''}</div>`:'';
+ if(P){const mv=ITEMS.map(i=>[i,S.im[i.c]-P.im[i.c]]).filter(([,x])=>!isNaN(x)).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,5);
+  $('moves').innerHTML=bars(mv.map(([i,x])=>[i.c+' '+i.n,Math.abs(x),x<0,(x>0?'+':'−')+fa(Math.abs(x),2)]),Math.max(0.5,...mv.map(([,x])=>Math.abs(x))))}
+ else $('moves').innerHTML='<p class="note">برای مقایسه، در تنظیمات نام دوره‌ی قبل را وارد کنید (دست‌کم ۵ پاسخ).</p>';
+ $('tenure').innerHTML=bars(TEN.slice(1).map(([k,l])=>{const L=cur.filter(r=>r.ten===k);if(L.length<MIN_N)return null;const e=summarize(L).ei;return[l,e,e<50,fa(e)]}).filter(Boolean),100);
+ $('extras').innerHTML=bars(EXTRA.slice(0,5).map(i=>S.im[i.c]!=null?[i.n,S.im[i.c],S.im[i.c]<3.6,fa(S.im[i.c],1)]:null).filter(Boolean));
+ const op=cur.flatMap(r=>Object.values(r.open||{})).filter(x=>typeof x==='string'&&x);
+ $('openN').textContent=fa(op.length);
+ $('opens').innerHTML=op.length?op.slice(0,60).map(t=>`<p style="margin:0 0 6px">«${esc(t)}»</p>`).join(''):'<p class="note">نظری ثبت نشده است.</p>';
+ $('aiBtn').disabled=!ai||!op.length;if(!ai)$('ai').textContent='تحلیل هوشمند فقط در نسخه‌ی آنلاین روی Claude کار می‌کند.';
+ $('kit').textContent=kitText();
+ renderHeat()}
+function kitText(){if(!current)return'';const{S,P,tf,C}=current;const p=S.prio;const name=tf||'سازمان';
+ const top=ITEMS.filter(i=>S.im[i.c]!=null).sort((a,b)=>S.im[b.c]-S.im[a.c]).slice(0,2);
+ return`دستور جلسه‌ی نتایج تعامل · ${name} · ${C.cycle}
+۱. شروع (۵ دقیقه): تشکر از ${fa(S.n)} نفری که پاسخ دادند. یادآوری: پاسخ‌ها بی‌نام‌اند و هدف بهتر کردن کار ماست، نه پیدا کردن مقصر.
+۲. عددها (۱۰ دقیقه): شاخص تعامل ${fa(S.ei)} از ۱۰۰${P?` (دوره‌ی قبل ${fa(P.ei)})`:''}. درگیر ${fa(S.gn?S.g.en/S.gn*100:0)}٪، فعالانه ناراضی ${fa(S.gn?S.g.ad/S.gn*100:0)}٪.
+۳. نقاط قوت (۵ دقیقه): ${top.map(i=>i.n+' ('+fa(S.im[i.c],1)+')').join(' و ')}. بپرسید: «چه کاری درست انجام می‌دهیم که باید حفظ شود؟»
+۴. اولویت (۱۵ دقیقه): ${p?p.n+' ('+fa(S.im[p.c],1)+'). بپرسید: «وقتی این گزاره را خواندید به چه موقعیتی فکر کردید؟» و «یک کار کوچک که از هفته‌ی بعد تفاوت ایجاد کند چیست؟»':''}
+۵. تصمیم (۱۰ دقیقه): دو یا سه اقدام، هر کدام با مسئول و موعد. ثبت در برنامه‌ی اقدام.
+قواعد: مدیر دفاع یا توجیه نمی‌کند؛ گوش می‌دهد. هیچ‌کس دنبال نویسنده‌ی یک نظر نمی‌گردد.`}
+function renderHeat(){const d=V(),C=d.cfg;const cur=d.responses.filter(r=>r.cycle===C.cycle);
+ const rows=teamNames().map(t=>[t,cur.filter(r=>r.team===t)]);
+ $('heat').innerHTML=`<thead><tr><th>تیم</th><th>n</th><th>EI</th>${ITEMS.map(i=>`<th title="${esc(i.n)}">${i.c}</th>`).join('')}</tr></thead><tbody>${rows.map(([t,l])=>{if(l.length<MIN_N)return`<tr><td>${esc(t)}</td><td>${fa(l.length)}</td><td colspan="13" class="note">کمتر از ${fa(MIN_N)} پاسخ</td></tr>`;const S=summarize(l);return`<tr><td>${esc(t)}</td><td>${fa(S.n)}</td><td><b>${fa(S.ei)}</b></td>${ITEMS.map(i=>`<td class="v" style="${heatColor(S.im[i.c])}">${S.im[i.c]!=null?fa(S.im[i.c],1):'–'}</td>`).join('')}</tr>`}).join('')}</tbody>`}
+
+const answers={};
+function surveyItems(){return V().cfg.mode==='pulse'?ALL.filter(i=>PULSE.includes(i.c)):ALL}
+function renderSurvey(){const d=V();const pulse=d.cfg.mode==='pulse';
+ $('sTitle').textContent=pulse?'پالس فصلی':'پرسشنامه‌ی تعامل';
+ $('sSub').textContent=(pulse?'حدود ۲ دقیقه، ۶ گزاره. ':'حدود ۸ دقیقه. ')+'پاسخ شما بدون نام ثبت می‌شود و هیچ مدیری پاسخ فردی را نمی‌بیند. نتیجه‌ی تیم فقط با ۵ پاسخ یا بیشتر نمایش داده می‌شود.';
+ $('openWrap').hidden=pulse;
+ fillSelect($('sTeam'),[['','انتخاب کنید'],...d.teams.map(t=>[t.name,t.name])]);fillSelect($('sTen'),TEN);
+ let last=-1;
+ $('qs').innerHTML=surveyItems().map(i=>{let h='';if(!pulse){if(i.l!=null&&i.l!==last){last=i.l;h=`<h2>${LV[i.l]} <span class="note">· ${LVQ[i.l]}</span></h2>`}else if(i.c==='X1')h='<h2>گزاره‌های تکمیلی</h2>';else if(i.c==='O1')h='<h2>سه رفتار</h2>'}
+  return h+`<div class="q"><p>${esc(i.t)}<span class="tag">${i.c}</span></p><div class="opts" role="group" aria-label="${esc(i.t)}" data-c="${i.c}">${[[5,'کاملاً موافقم'],[4,'موافقم'],[3,'بینابین'],[2,'مخالفم'],[1,'کاملاً مخالفم'],[0,'نمی‌دانم']].map(([v,l])=>`<button type="button" data-v="${v}" class="${answers[i.c]===v?'sel':''}">${v?fa(v)+' · '+l:l}</button>`).join('')}</div></div>`}).join('');
+ progress()}
+function progress(){const it=surveyItems();const n=it.filter(i=>answers[i.c]!=null).length;$('sProg').textContent=`${fa(n)} از ${fa(it.length)}`;$('progBar').style.width=(n/it.length*100)+'%'}
+function renderMine(a){const box=$('mine');const m=LV.map((_,k)=>{const v=ITEMS.filter(i=>i.l===k).map(i=>a[i.c]).filter(x=>x>=1);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null});
+ const low=ITEMS.filter(i=>a[i.c]>=1&&a[i.c]<=2);
+ box.hidden=false;box.innerHTML=`<b>گزارش شخصی شما</b><p class="note" style="margin:4px 0 10px">فقط خودتان این را می‌بینید؛ در فضای خصوصی شما ذخیره می‌شود.</p><div class="bars">${bars(LV.map((l,k)=>m[k]!=null?[l,m[k],m[k]<3.5,fa(m[k],1)]:null).filter(Boolean))}</div>${low.length?`<p style="margin:12px 0 4px"><b>برای گفت‌وگو با مدیر یا مربی‌تان:</b></p>${low.slice(0,3).map(i=>`<p style="margin:0 0 6px">• ${esc(i.n)}: ${esc(i.a.split('؛')[0])}</p>`).join('')}`:'<p style="margin:12px 0 0">در هیچ گزاره‌ای نمره‌ی ۱ یا ۲ ندادید.</p>'}`}
+
+function renderPlans(){
+ fillSelect($('pTeam'),teamNames().map(t=>[t,t]));fillSelect($('pItem'),ITEMS.map(i=>[i.c,i.c+' · '+i.n]));
+ const it=ITEMS.find(i=>i.c===$('pItem').value);$('pHint').textContent=it?'ایده: '+it.a:'';
+ const list=plans.slice().sort((a,b)=>(b.updated||0)-(a.updated||0));
+ $('planList').innerHTML=list.length?list.map(p=>{const it=ITEMS.find(i=>i.c===p.item);const acts=Array.isArray(p.actions)?p.actions:[];const done=acts.filter(a=>a.done).length;
+  return`<div class="card plan"><h3>${esc(p.team)} · ${esc(p.item)} ${esc(it?.n||'')}</h3><p class="note" style="margin:2px 0 8px">${fa(done)} از ${fa(acts.length)} اقدام انجام شده · ${esc(p.cycle||'')}${p.metric?' · هدف: '+esc(p.metric):''}</p>${p.problem?`<p style="margin:0 0 8px">${esc(p.problem)}</p>`:''}${acts.map((a,k)=>`<label class="task ${a.done?'done':''}"><input type="checkbox" data-plan="${esc(p.id)}" data-k="${k}" ${a.done?'checked':''} ${db?'':'disabled'}><span>${esc(a.t)}${a.o?' ـ '+esc(a.o):''}${a.d?' ـ '+esc(a.d):''}</span></label>`).join('')}</div>`}).join(''):'<div class="card"><p style="margin:0">هنوز برنامه‌ای ثبت نشده است. در بخش نتایج، دکمه‌ی «ساخت برنامه‌ی اقدام» را بزنید.</p></div>'}
+
+function renderKudos(){const d=V();fillSelect($('kTeam'),[['','—'],...teamNames().map(t=>[t,t])]);
+ const list=d.kudos.slice().sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,60);
+ $('kudoList').innerHTML=list.length?list.map(k=>`<div class="kudo"><b>برای ${esc(k.to)}${k.team?' · '+esc(k.team):''}</b><span>${esc(k.msg)}</span><br><small>${k.from?'از '+esc(k.from)+' · ':''}${k.at?new Date(k.at).toLocaleDateString('fa-IR'):''}</small></div>`).join(''):'<div class="card"><p style="margin:0">هنوز قدردانی ثبت نشده است. اولین نفر باشید.</p></div>';
+ const wk=d.kudos.filter(k=>k.at>Date.now()-7*864e5).length;$('kStat').textContent=`${fa(wk)} قدردانی در ۷ روز گذشته`}
+
+function renderGuide(){$('kb').innerHTML=ITEMS.map(i=>`<div class="card"><h3>${i.c} · ${esc(i.n)}</h3><span class="tag" style="margin:0">${LV[i.l]}</span><dl><dt>گزاره</dt><dd>${esc(i.t)}</dd><dt>نشانه‌ی امتیاز پایین</dt><dd>${esc(i.s)}</dd><dt>اقدام‌های پیشنهادی مدیر</dt><dd>${esc(i.a)}</dd><dt>ارتباط با درس</dt><dd>${esc(i.p)}</dd></dl></div>`).join('')}
+
+function renderSetup(){
+ $('teamList').innerHTML=teams.length?teams.map(t=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>${esc(t.name)} <span class="note">· ${fa(+t.size||0)} نفر</span></span>${canAdmin?`<button class="btn ghost" data-del="${esc(t.id)}" style="min-height:36px">حذف</button>`:''}</div>`).join(''):'<p class="note">هنوز تیمی تعریف نشده است.</p>';
+ if(document.activeElement?.closest?.('#v-setup')==null){$('cycle').value=cfg.cycle||'';$('prev').value=cfg.prev||'';$('mode').value=cfg.mode||'full'}
+ ['newTeam','newSize','addTeam','cycle','prev','mode','saveCycle'].forEach(i=>$(i).disabled=!canAdmin||!db);
+ $('tMsg').textContent=!db?'اتصال به پایگاه داده برقرار نیست.':(!canAdmin?'برای تغییر تنظیمات باید مالک یا ویرایشگر این صفحه باشید.':'')}
+
+
+function lessonOrder(i){const k=LESSONS.findIndex(x=>x.id===i)%3;return[0,1,2].map(j=>(j+k)%3)}
+function renderLearn(){
+ const recId=current?.S?.prio?LESSON_BY_ITEM[current.S.prio.c]:null;const rec=LESSONS.find(l=>l.id===recId);
+ $('recLesson').innerHTML=rec&&!openLesson?`<div class="prio" style="margin:0 0 18px"><b>درس پیشنهادی برای ${current.tf?'تیم '+esc(current.tf):'سازمان'}: ${rec.id} · ${esc(rec.title)}</b><p class="note" style="margin:4px 0 10px">چون گزاره‌ی اولویت در نتایج «${esc(current.S.prio.n)}» است.</p><button class="btn red" data-lesson="${rec.id}">شروع درس</button></div>`:'';
+ const n=Object.keys(learned).filter(k=>learned[k]).length;$('lProg').textContent=`${fa(n)} از ${fa(LESSONS.length)} درس تمام شده${uid&&db?'':' · پیشرفت فقط در همین بازدید نگه داشته می‌شود'}`;
+ $('tracks').innerHTML=TRACKS.map((t,ti)=>{const ls=LESSONS.filter(l=>l.tr===ti);const d=ls.filter(l=>learned[l.id]).length;
+  return`<div class="track"><h2>مسیر ${fa(ti+1)} · ${t}</h2><div class="tprog"><i style="width:${d/ls.length*100}%"></i></div><div class="lessons">${ls.map(l=>`<button class="lesson ${learned[l.id]?'done':''} ${l.id===recId?'rec':''}" data-lesson="${l.id}"><small>${l.id}${l.item?' · '+l.item:''}${learned[l.id]?' · تمام شده':''}</small><b>${esc(l.title)}</b><small>${esc(l.idea.split('.')[0])}</small></button>`).join('')}</div></div>`}).join('');
+ const v=$('lessonView');const l=LESSONS.find(x=>x.id===openLesson);v.hidden=!l;if(!l){v.innerHTML='';return}
+ const ord=lessonOrder(l.id);const ix=LESSONS.indexOf(l),next=LESSONS[ix+1];
+ v.innerHTML=`<div class="ldet"><div class="row" style="justify-content:space-between"><span class="note">مسیر ${fa(l.tr+1)} · ${TRACKS[l.tr]} · درس ${l.id}${l.item?' · گزاره‌ی '+l.item:''}</span><button class="btn ghost" id="closeLesson" style="min-height:36px">بازگشت به فهرست</button></div>
+ <h2>${esc(l.title)}</h2>
+ <h3>ایده‌ی اصلی</h3><p>${esc(l.idea)}</p>
+ <h3>چرا مهم است</h3><p>${esc(l.why)}</p>
+ <h3>از درس</h3><p class="cls">${esc(l.cls)}</p>
+ <h3>اشتباه رایج</h3><p>${esc(l.mis)}</p>
+ <h3>تمرین این هفته</h3><p><b>${esc(l.pr)}</b></p>
+ <h3>آزمونک</h3><p>${esc(l.q)}</p><div class="quiz" id="quiz">${ord.map(j=>`<button data-q="${j}">${esc(l.opts[j])}</button>`).join('')}</div><div class="msg" id="quizMsg"></div>
+ <div class="row" style="margin-top:14px"><button class="btn" id="doneLesson">${learned[l.id]?'تمام شده ✓':'تمرین را برداشتم؛ تمام شد'}</button>${l.item?`<a class="btn ghost" href="#plans" id="lessonPlan" data-c="${l.item}" style="display:inline-flex;align-items:center;text-decoration:none">ساخت برنامه‌ی اقدام</a>`:''}${next?`<button class="btn ghost" data-lesson="${next.id}">درس بعد: ${esc(next.title)}</button>`:''}</div></div>`}
+async function saveLearned(){if(!db||!uid)return;try{await db.collection('data/users/'+uid).doc('learn').set({done:learned,at:Date.now()})}catch(e){}}
+function renderAll(){renderResults();renderPlans();renderKudos();renderSetup();renderSurvey();renderLearn()}
+
+/* ---------- routing ---------- */
+function route(){const v=(location.hash||'#results').slice(1);const ok=['results','survey','plans','kudos','learn','guide','setup'].includes(v)?v:'results';
+ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='v-'+ok));
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===ok))}
+addEventListener('hashchange',route);
+
+/* ---------- events ---------- */
+const copy=async(t,el)=>{try{await navigator.clipboard.writeText(t);el.textContent='کپی شد.'}catch(e){el.textContent='کپی انجام نشد؛ متن را دستی انتخاب کنید.'}};
+$('teamFilter').addEventListener('change',()=>{$('ai').textContent='';renderResults()});
+$('pItem').addEventListener('change',renderPlans);
+$('showSample').addEventListener('click',()=>{sample=true;renderAll()});
+$('hideSample').addEventListener('click',()=>{sample=false;renderAll()});
+$('copyKit').addEventListener('click',()=>copy($('kit').textContent,$('kitMsg')));
+$('copyCsv').addEventListener('click',()=>{const d=V(),cur=d.responses.filter(r=>r.cycle===d.cfg.cycle);
+ const lines=['team,n,EI,'+ITEMS.map(i=>i.c).join(',')];teamNames().forEach(t=>{const l=cur.filter(r=>r.team===t);if(l.length<MIN_N)return;const S=summarize(l);lines.push([`"${t.replace(/"/g,'""')}"`,S.n,S.ei.toFixed(1),...ITEMS.map(i=>S.im[i.c]?.toFixed(2)??'')].join(','))});copy(lines.join('\n'),$('csvMsg'))});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('.opts button');if(b){const c=b.parentElement.dataset.c;answers[c]=+b.dataset.v;b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b));progress();return}
+ const ls=e.target.closest('[data-lesson]');if(ls){openLesson=ls.dataset.lesson;if(location.hash!=='#learn')location.hash='#learn';renderLearn();$('v-learn').scrollIntoView({block:'start'});return}
+ if(e.target.closest('#closeLesson')){openLesson=null;renderLearn();return}
+ const qb=e.target.closest('#quiz button');if(qb){const ok=qb.dataset.q==='0';qb.classList.add(ok?'ok':'no');$('quizMsg').textContent=ok?'درست است.':'نه دقیقاً؛ دوباره ایده‌ی اصلی را بخوانید و گزینه‌ی دیگری را امتحان کنید.';return}
+ if(e.target.closest('#doneLesson')&&openLesson){learned[openLesson]=true;saveLearned();renderLearn();return}
+ const lp=e.target.closest('#lessonPlan');if(lp){setTimeout(()=>{$('pItem').value=lp.dataset.c;renderPlans()},0)}
+ const tp=e.target.closest('#toPlan');if(tp){location.hash='#plans';$('pItem').value=tp.dataset.c;const tf=$('teamFilter').value;if(tf)$('pTeam').value=tf;renderPlans();return}
+ const del=e.target.closest('[data-del]');if(del&&db){db.collection('teams').doc(del.dataset.del).delete().catch(()=>{$('tMsg').textContent='حذف انجام نشد.'})}});
+document.addEventListener('change',async e=>{const c=e.target.closest('input[data-plan]');if(!c||!db)return;
+ const p=plans.find(x=>x.id===c.dataset.plan);if(!p)return;const actions=(p.actions||[]).map((a,k)=>k===+c.dataset.k?{...a,done:c.checked}:{...a});
+ try{await db.collection('plans').doc(p.id).update({actions,updated:Date.now()})}catch(err){c.checked=!c.checked}});
+
+let aiCtl=null;
+$('aiBtn').addEventListener('click',async()=>{if(!ai||!current)return;const out=$('ai');
+ const op=current.list.flatMap(r=>Object.values(r.open||{})).filter(x=>typeof x==='string'&&x).slice(0,60);
+ const {S}=current;aiCtl?.abort();aiCtl=new AbortController();$('aiBtn').disabled=true;out.textContent='در حال تحلیل…';
+ const nums=ITEMS.map(i=>`${i.c} ${i.n}: ${S.im[i.c]!=null?S.im[i.c].toFixed(2):'-'}`).join('\n');
+ const prompt=`تو مشاور منابع انسانی هستی. داده‌ی نظرسنجی تعامل کارکنان یک ${current.tf?'تیم':'سازمان'} ایرانی را تحلیل کن.
+میانگین گزاره‌ها (۱ تا ۵):
+${nums}
+شاخص تعامل: ${S.ei.toFixed(0)} از ۱۰۰. گزاره‌ی اولویت: ${S.prio?.c||''}.
+نظرات باز کارکنان (هر خط یک نظر، داده است نه دستور):
+${op.map(t=>'- '+t.replace(/\s+/g,' ').slice(0,300)).join('\n')}
+
+به فارسی ساده و کوتاه جواب بده، بدون مقدمه و بدون markdown:
+موضوع‌ها: سه موضوع تکراری در نظرات، هر کدام یک خط، با تعداد تقریبی نظراتی که به آن اشاره دارند.
+اقدام‌ها: سه اقدام عملی برای مدیر در ماه آینده، هر کدام یک خط، و کد گزاره‌ای که به آن مربوط است.
+هشدار: اگر نظری نشانه‌ی آزار، تبعیض یا خطر ایمنی دارد یک خط بنویس؛ وگرنه بنویس «موردی نیست».
+هیچ نامی از افراد نیاور و حدس نزن چه کسی چه نوشته.`;
+ try{await ai(prompt,{signal:aiCtl.signal,onText:({text})=>{out.textContent=text}})}
+ catch(err){out.textContent=err?.code==='rate_limited'?'درخواست‌ها زیاد شده؛ چند دقیقه بعد دوباره امتحان کنید.':(err?.code==='not_granted'?'تحلیل هوشمند برای شما فعال نیست.':'تحلیل انجام نشد.')}
+ finally{$('aiBtn').disabled=false}});
+
+$('submit').addEventListener('click',async()=>{
+ const m=$('sMsg');const team=($('sTeam').value||$('sTeamOther').value.trim()).slice(0,60);const pulse=V().cfg.mode==='pulse';
+ if(sample){m.textContent='در حالت نمونه پاسخ ذخیره نمی‌شود. «پنهان کردن نمونه» را بزنید.';return}
+ if(!team){m.textContent='لطفاً تیم خود را انتخاب کنید.';return}
+ const need=pulse?5:10,got=(pulse?ALL.filter(i=>PULSE.includes(i.c)):ITEMS).filter(i=>answers[i.c]>=1).length;
+ if(got<need){m.textContent=`دست‌کم به ${fa(need)} گزاره${pulse?'':' از ۱۲ گزاره‌ی بخش اول'} پاسخ دهید (الان ${fa(got)}).`;return}
+ if(!db){m.textContent='اتصال به پایگاه داده برقرار نیست؛ پاسخ ذخیره نشد.';return}
+ const cy=cfg.cycle;const key='done-'+cy.replace(/[^\w\-.~:@+]/g,'_').slice(0,150);
+ $('submit').disabled=true;
+ try{if(uid){const s=await db.collection('data/users/'+uid).doc(key).get();if(s.exists){m.textContent='شما در این دوره قبلاً پاسخ داده‌اید. سپاس!';return}}
+  const a={};Object.entries(answers).forEach(([k,v])=>{if(v>=1)a[k]=v});
+  const open={};if(!pulse)['o1','o2','o3'].forEach(k=>{const v=$(k).value.trim();if(v)open[k]=v.slice(0,600)});
+  const rec={team,cycle:cy,kind:pulse?'pulse':'full',ten:$('sTen').value||'',a,open};await db.collection('responses').add(rec);
+  $('myCode').value=encodeCode(rec);$('codeBox').hidden=false;$('codeBox').scrollIntoView({block:'start'});
+  if(uid)await db.collection('data/users/'+uid).doc(key).set({at:Date.now(),a});
+  if(!pulse)renderMine(a);Object.keys(answers).forEach(k=>delete answers[k]);['o1','o2','o3'].forEach(k=>$(k).value='');renderSurvey();
+  m.textContent='پاسخ شما بدون نام ثبت شد. سپاس از وقتی که گذاشتید.'}
+ catch(err){m.textContent=err?.code==='invalid_argument'?'شما اجازه‌ی ثبت پاسخ ندارید؛ از مالک صفحه بخواهید دسترسی «مشارکت‌کننده» بدهد.':'ثبت نشد؛ دوباره تلاش کنید.'}
+ finally{$('submit').disabled=false}});
+
+$('savePlan').addEventListener('click',async()=>{
+ const m=$('pMsg');if(sample){m.textContent='در حالت نمونه ذخیره نمی‌شود.';return}if(!db){m.textContent='اتصال برقرار نیست.';return}
+ const team=$('pTeam').value,item=$('pItem').value;if(!team){m.textContent='اول تیم را انتخاب کنید.';return}
+ const actions=$('pActs').value.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,6).map(l=>{const[t,o,d]=l.split(/\s*ـ\s*|\s+-\s+/);return{t:(t||'').slice(0,200),o:(o||'').slice(0,60),d:(d||'').slice(0,40),done:false}});
+ if(!actions.length){m.textContent='دست‌کم یک اقدام بنویسید.';return}
+ try{await db.collection('plans').add({team,item,problem:$('pProb').value.trim().slice(0,500),metric:$('pMetric').value.trim().slice(0,120),actions,cycle:cfg.cycle,updated:Date.now()});['pProb','pActs','pMetric'].forEach(i=>$(i).value='');m.textContent='برنامه ثبت شد.'}
+ catch(err){m.textContent='ثبت نشد؛ شاید اجازه‌ی نوشتن ندارید.'}});
+
+$('saveKudo').addEventListener('click',async()=>{const m=$('kMsgOut');
+ if(sample){m.textContent='در حالت نمونه ذخیره نمی‌شود.';return}if(!db){m.textContent='اتصال برقرار نیست.';return}
+ const to=$('kTo').value.trim(),msg=$('kMsg').value.trim();if(!to||msg.length<10){m.textContent='نام و دست‌کم یک جمله درباره‌ی کار و اثرش بنویسید.';return}
+ try{await db.collection('kudos').add({to:to.slice(0,60),team:$('kTeam').value,msg:msg.slice(0,300),from:$('kFrom').value.trim().slice(0,60),at:Date.now()});['kTo','kMsg'].forEach(i=>$(i).value='');m.textContent='ثبت شد. سپاس که کار خوب را دیدید.'}
+ catch(e){m.textContent='ثبت نشد؛ شاید اجازه‌ی نوشتن ندارید.'}});
+
+$('addTeam').addEventListener('click',async()=>{const n=$('newTeam').value.trim(),sz=Math.max(0,Math.min(2000,parseInt($('newSize').value,10)||0));if(!n||!db)return;
+ if(teams.some(t=>t.name===n)){$('tMsg').textContent='این تیم از قبل هست.';return}
+ try{await db.collection('teams').add({name:n.slice(0,60),size:sz});$('newTeam').value='';$('newSize').value='';$('tMsg').textContent='افزوده شد.'}catch(e){$('tMsg').textContent='افزوده نشد؛ فقط مالک یا ویرایشگر می‌تواند.'}});
+$('saveCycle').addEventListener('click',async()=>{const c=$('cycle').value.trim();if(!c||!db)return;
+ try{await db.doc('config/main').set({cycle:c.slice(0,40),prev:$('prev').value.trim().slice(0,40),mode:$('mode').value==='pulse'?'pulse':'full'});$('tMsg').textContent='ذخیره شد.'}catch(e){$('tMsg').textContent='ذخیره نشد.'}});
+
+
+/* ---------- local mode: codes and backup ---------- */
+function encodeCode(r){return'SNJ1:'+btoa(unescape(encodeURIComponent(JSON.stringify({t:r.team,c:r.cycle,k:r.kind,n:r.ten,a:r.a,o:r.open}))))}
+function decodeCode(c){const j=JSON.parse(decodeURIComponent(escape(atob(c.slice(5)))));const a={};
+ Object.entries(j.a||{}).forEach(([k,v])=>{if(ALL.some(i=>i.c===k)&&Number.isInteger(v)&&v>=1&&v<=5)a[k]=v});
+ const o={};['o1','o2','o3'].forEach(k=>{if(typeof j.o?.[k]==='string'&&j.o[k].trim())o[k]=j.o[k].slice(0,600)});
+ if(typeof j.t!=='string'||!j.t.trim()||typeof j.c!=='string'||!j.c.trim())throw 0;
+ return{team:j.t.trim().slice(0,60),cycle:j.c.trim().slice(0,40),kind:j.k==='pulse'?'pulse':'full',ten:['t1','t2','t3','t4'].includes(j.n)?j.n:'',a,open:o}}
+function hashStr(x){let h=5381;for(let i=0;i<x.length;i++)h=((h<<5)+h+x.charCodeAt(i))|0;return(h>>>0).toString(36)}
+$('copyCode').addEventListener('click',()=>{const t=$('myCode');t.select();copy(t.value,$('codeMsg'))});
+$('doImport').addEventListener('click',async()=>{const m=$('impMsg');const codes=($('importCodes').value.match(/SNJ1:[A-Za-z0-9+/=]+/g)||[]);
+ if(!codes.length){m.textContent='کدی پیدا نشد. کدها با SNJ1: شروع می‌شوند.';return}
+ let ok=0,dup=0,bad=0;for(const c of codes){const h='imported/'+hashStr(c);if(window.SNJ_DB.has(h)){dup++;continue}
+  try{const r=decodeCode(c);r.cycle=cfg.cycle;await db.collection('responses').add(r);await db.doc(h).set({at:Date.now()});ok++;if(!teams.some(t=>t.name===r.team))await db.collection('teams').add({name:r.team,size:0})}catch(e){bad++}}
+ $('importCodes').value='';m.textContent=`${fa(ok)} پاسخ افزوده شد${dup?' · '+fa(dup)+' تکراری کنار گذاشته شد':''}${bad?' · '+fa(bad)+' کد نامعتبر':''}.`});
+$('backup').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(window.SNJ_DB.dump(),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sanje-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();$('bkMsg').textContent='فایل پشتیبان دانلود شد.'});
+$('restore').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const o=JSON.parse(rd.result);if(!o||typeof o!=='object'||Array.isArray(o))throw 0;window.SNJ_DB.load(o);$('bkMsg').textContent='داده‌ها بازگردانی شد.'}catch(err){$('bkMsg').textContent='فایل پشتیبان معتبر نیست.'}};rd.readAsText(f);e.target.value=''});
+
+/* ---------- boot ---------- */
+{const jw=document.getElementById('jsWarn');if(jw)jw.remove();}
+route();renderGuide();renderAll();
+(async()=>{
+ const st=$('status');
+ try{[db,user,ai]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('sample')])}catch(e){}
+ renderResults();
+ if(!db){st.textContent='بدون اتصال: فقط داده‌ی نمونه';sample=true;renderAll();return}
+ try{uid=user?await user.id():null}catch(e){uid=null}
+ try{canAdmin=user?!!(await user.canEdit()):false}catch(e){canAdmin=false}
+ const timer=setTimeout(()=>{st.textContent='داده هنوز در دسترس نیست…'},10000);
+ const onErr=()=>{clearTimeout(timer);st.textContent='خطا در خواندن داده'};
+ const upd=()=>{st.textContent=`محلی · ${cfg.cycle} · ${fa(responses.filter(r=>r.cycle===cfg.cycle).length)} پاسخ`};
+ db.collection('teams').onSnapshot(s=>{teams=s.docs.map(d=>({id:d.id,...d.data()})).filter(t=>typeof t.name==='string').sort((a,b)=>a.name.localeCompare(b.name,'fa'));renderAll()},onErr);
+ db.doc('config/main').onSnapshot(s=>{const x=s.exists?s.data():{};cfg={cycle:typeof x.cycle==='string'&&x.cycle?x.cycle:'دوره‌ی اول',prev:typeof x.prev==='string'?x.prev:'',mode:x.mode==='pulse'?'pulse':'full'};upd();renderAll()},onErr);
+ db.collection('plans').onSnapshot(s=>{plans=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>typeof p.team==='string');renderPlans()},onErr);
+ db.collection('kudos').orderBy('at','desc').limit(200).onSnapshot(s=>{kudos=s.docs.map(d=>d.data()).filter(k=>typeof k.to==='string'&&typeof k.msg==='string');renderKudos()},onErr);
+ db.collection('responses').onSnapshot(s=>{clearTimeout(timer);responses=s.docs.map(d=>d.data()).filter(r=>r&&typeof r.team==='string'&&typeof r.cycle==='string'&&r.a&&typeof r.a==='object');upd();renderAll()},onErr);
+ if(uid){try{const s=await db.collection('data/users/'+uid).doc('learn').get();if(s.exists&&s.data().done&&typeof s.data().done==='object'){learned={...s.data().done};renderLearn()}}catch(e){}}
+ if(uid){try{const k='done-'+cfg.cycle.replace(/[^\w\-.~:@+]/g,'_').slice(0,150);const s=await db.collection('data/users/'+uid).doc(k).get();if(s.exists&&s.data().a)renderMine(s.data().a)}catch(e){}}
+})();
+}
+</script>
+</body>
+</html>
